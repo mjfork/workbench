@@ -5,7 +5,7 @@ description: "Independent check that a PR's vetting was completed honestly befor
 
 # /vet:verify
 
-A fresh agent judges; you only dispatch and relay. You never gather evidence for it, summarize the PR for it, or soften its verdict. Dry run by default: `--post` writes the verdict.
+This is the gate that keeps unverified or gamed work from merging, so it is never softened to save a round. A fresh agent judges; you only dispatch and relay. You never gather evidence for it, summarize the PR for it, or soften its verdict. Dry run by default: `--post` writes the verdict.
 
 ## 1. Dispatch
 

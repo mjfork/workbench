@@ -5,7 +5,7 @@ description: "Answer a posted review map: fix every MUST-FIX, each round re-chec
 
 # /vet:address
 
-Every item on the map gets exactly one closed answer; the reply proves it. No human approves fixes; a human sees only escalations. Never merges, never edits the map.
+Every item on the map gets exactly one closed answer; the reply proves it. The point is a right result, not a passing reply: the fix removes the failure, the re-checker didn't write it, and a check is never satisfied by wording around it. No human approves fixes; a human sees only escalations. Never merges, never edits the map.
 
 Flags: `<pr>` (omitted → current branch's PR), `--auto` (no human: escalations post as questions and the run stops).
 

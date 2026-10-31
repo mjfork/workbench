@@ -7,9 +7,9 @@ description: "Take several PRs from code to ready-for-you in parallel Herdr tabs
 
 **Done** = every PR has a posted map, an address reply, and a `vet-verify` PASS on its current head, or is handed to the person with exactly why not. You never fix, review or judge; workers and their seats do. Stop early only for a call only the person can make.
 
-## No process porn
+## What the machinery is for
 
-Write nothing but `.cockpit/review.md` (the PR table: pr, worker, stage, verify, rounds, usd). State lives on the PR. A worker's report is one status line.
+Vetting exists so no PR reaches the person unchecked or gamed, at the lowest cost that allows. Cut what doesn't serve that: write nothing but `.cockpit/review.md` (the PR table: pr, worker, stage, verify, rounds, usd); state lives on the PR; a worker's report is one status line. Never cut what does: every stage runs from a cleared context, a FAIL is never retried into a PASS by rewording, and a PR that can't pass goes to the person with why, not around the gate.
 
 ## 1. Read the PRs, once
 
@@ -56,7 +56,7 @@ Worktree line: `You are already on PR <n>'s head as branch pr-<n> in your own wo
 - **address `DONE`** → `/clear`, verify. Escalations left open → `NEEDS-INPUT`: see below.
 - **verify PASS** → done; record `HUMAN` (RED or one-way door → needs your approval).
 - **verify FAIL** → `/clear`, `/vet:address <n> --auto` + worktree line + `Fix what /vet:verify failed: <its PROBLEMS lines>`, then verify again. Two FAILs → stop that PR, hand it over.
-- **`BLOCKED`** → `/effort high` and resend the stage once; again → hand it over.
+- **`BLOCKED`** → restart the worker at `--effort high` (implement-with-herdr §4; never `/effort` to a running worker) and resend the stage once; again → hand it over.
 - **`NEEDS-INPUT`** or open escalations → ask the person, one question per escalation, naming the PR and the item. Send the answers as `/vet:address <n>` (no `--auto`) + worktree line + `The human decided: <id>: <answer>; ...`.
 - **A free worker** takes the next queued PR: `git -C <wt> fetch -q origin`, `(cd <wt> && gh pr checkout <m> --branch pr-<m>)`, `/clear`, map. Nothing queued → close its tab.
 - Compact yourself once the table is current and your context is over 100k.

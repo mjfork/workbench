@@ -5,7 +5,7 @@ description: "Vet a change by its decisions, not its lines: a fresh Opus auditor
 
 # /vet:map
 
-The builder never grades itself. You (Opus, the driver) orchestrate and merge mechanically; a fresh auditor writes the map, an independent reviewer judges it, voters filter it. Code is read where a finding points. Ends at a posted map. Never fixes, never merges.
+The builder never grades itself. Every seat and step below exists so the person reads a change already checked by agents with no stake in it; a step that doesn't serve that is noise, and a shortcut around one is a hole. You (Opus, the driver) orchestrate and merge mechanically; a fresh auditor writes the map, an independent reviewer judges it, voters filter it. Code is read where a finding points. Ends at a posted map. Never fixes, never merges.
 
 Flags (no others):
 - `<pr>`: GitHub PR number or URL. Omitted → the current branch's PR; none → local diff (say so on line one; nothing posts).

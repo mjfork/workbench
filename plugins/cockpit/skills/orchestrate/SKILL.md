@@ -5,6 +5,11 @@ description: "Process management for implementation in Herdr: decide what runs i
 
 # Orchestrate: run the implementation skills in parallel, cheaply
 
+The process exists to get the work done right: finished without cut corners, checked by someone who didn't build
+it, and paid for no more than that takes. A step of yours that doesn't make the result more right is ceremony; drop
+it. Parallelism and cheap context never replace the skill's own checks, and a lane that games one (a deleted or
+skipped test, a review argued down) has not finished.
+
 You manage the process. The implementation skill (subagent-driven-development, executing-plans, /implement, /tdd)
 still does every step it describes: briefs, TDD, reviews, ledgers, the final review. You decide **how many copies of
 it run, where, on which slice of the work, and when context gets cleared**, so the whole job finishes sooner and
@@ -111,7 +116,9 @@ carries the slash command, the lane file path, and those three rules; nothing pa
 ## 6. Merge and finish
 
 - Merge each lane's branch into the orchestrating branch **as soon as it reports done** (not at the end), so
-  conflicts surface early and dependent lanes can start from it. Rerun the tests after each merge.
+  conflicts surface early and dependent lanes can start from it. Before merging, check the lane's test changes
+  (`git diff <base>...<lane> --stat`, then the test hunks): a removed, skipped or loosened test the plan didn't call
+  for goes back to the lane. Rerun the tests yourself after each merge; a lane's own report of green is not the check.
 - A merge conflict: use /resolving-merge-conflicts in this session.
 - A `blocked` lane: read its ledger, rule if you can (write the ruling to a file, send the path); if only the person
   can decide, ask them, naming the lane and its tab.

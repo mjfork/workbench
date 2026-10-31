@@ -5,18 +5,26 @@ description: "Drive a spec's tickets to merged, tested code from inside Herdr at
 
 # Implement with Herdr: tickets to merged, cheapest first
 
-Order of goals: fewest dollars, then fewest minutes. **Done** = every ticket merged on the integration branch, tests
+Order of goals: fewest dollars, then fewest minutes, never at the cost of checked work. **Done** = every ticket merged on the integration branch, tests
 green, one final review's findings fixed, tickets closed. Drive to done; stop early only for a decision only the
 person can make.
 
 Workers run the person's build skill, picked in §0. You choose where each ticket runs, on which model and effort,
 and when context is cleared.
 
-## No process porn
+## What the machinery is for
 
-Every step must move a ticket toward merged. Write nothing but `.cockpit/implement.md` (the ticket table) and code.
-No plan documents, design notes, status reports, approval gates, per-ticket reviews or chat summaries. A worker's
-report is one status line. Rulings go in a ticket comment or a one-line file, not a document.
+Every step here exists for one result: the tickets done properly, checked by someone who didn't build them, at the
+lowest cost that still allows. Judge each step by that, yours and the workers'.
+
+- **Ceremony goes.** Write nothing but `.cockpit/implement.md` (the ticket table) and code. No plan documents,
+  design notes, status reports, approval gates or chat summaries. A worker's report is one status line. Rulings go
+  in a ticket comment or a one-line file.
+- **Holes stay shut.** Saving money never buys skipping a check. A worker's `DONE` is a claim: you run the tests
+  after every merge, and the final review runs in a context that built nothing. Deleting, skipping or loosening a
+  test to turn it green is gaming, not done.
+- **A gate in the way** gets an honest path through it (a clearer prompt, a higher tier, a question to the person),
+  never a workaround and never a weaker gate.
 
 ## 0. Pick the build skill
 
@@ -168,8 +176,11 @@ worker that is idle between tasks and above 100k.
   again; stalled means read the pane. After `DONE`, read the `DECISIONS:` line too
   (`herdr agent read w1 --source recent-unwrapped --lines 10`): a choice that contradicts the spec or a Rules line
   goes back to the worker before you merge. Never read a transcript; pull detail only to settle a specific problem.
-- **`DONE`:** merge here (`git merge lane-a`; the worker already merged the integration tip, so this rarely
-  conflicts), run the tests, start the lanes it unblocked.
+- **`DONE`:** first look at what the lane did to its tests (`git diff <integration-branch>...lane-a --stat`, then
+  the test files' hunks): a removed or skipped test, or a loosened assertion, the ticket didn't call for goes back
+  to the worker as a blocker. Then merge here (`git merge lane-a`; the worker already merged the integration tip, so
+  this rarely conflicts), run the full tests yourself, and start the lanes it unblocked. Red after the merge is the
+  lane's, not a flake, until a rerun on the integration branch alone says otherwise.
 - **`BLOCKED`:** escalate per §2: restart on the next tier (§4), then the ticket prompt plus the blocker line.
 - **`NEEDS-INPUT`:** answer from the spec or ticket if they settle it. Otherwise ask the person, naming the ticket and
   the worker's tab.
@@ -180,7 +191,8 @@ worker that is idle between tasks and above 100k.
 
 ## 7. Finish
 
-1. After the last merge, review in a warm worker, not here (this context is the largest): `git -C <wt> switch -c review
+1. After the last merge, review in a warm worker, not here (this context is the largest). The `/clear` is what makes
+   it independent: it carries nothing from the lanes it built. `git -C <wt> switch -c review
    <integration-branch>`, then `/clear` (a restart on `--model sonnet --effort medium` if it runs another tier), and
    `/code-review medium --fix` (base: the branch the integration branch will merge into). Merge `review`, then run the tests.
 2. Close the tickets the way the tracker closes work. Close the tabs you opened, then `git worktree remove` each worktree
