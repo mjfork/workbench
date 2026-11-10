@@ -40,8 +40,32 @@ jq '.ts = 1000' "$tmp/.herdr-queue/t/w8_p2.json.working" > "$tmp/i" && mv "$tmp/
 echo "$ask" | ny stop
 ny list | jq -e '[.[] | select(.pane=="w8:p2")] | length == 1' >/dev/null || fail "a turn that ends asking again puts the ask back"
 jq -e '.ts == 1000' "$tmp/.herdr-queue/t/w8_p2.json" >/dev/null || fail "the same ask comes back with its first-asked time"
-echo '{"prompt":"[inbox] nudge"}' | ny prompt; echo "$none" | ny stop
-test ! -e "$tmp/.herdr-queue/t/w8_p2.json.working" || fail "a working turn that ends without the ask drops it"
+# A machine's turn that ends with no ask and no Resolved line did not answer the parked ask: it comes back as it was.
+q="$tmp/.herdr-queue/t/w8_p2.json"
+n0=$(wc -l < "$tmp/.herdr-queue/t/.log")
+echo '{"prompt":"[peer] status?"}' | ny prompt; echo '{"last_assistant_message":"DONE\nThe earlier choice is still open."}' | ny stop
+test -e "$q" && test ! -e "$q.working" || fail "1: a machine turn without a new ask restores the parked ask"
+jq -e '.ts == 1000' "$q" >/dev/null || fail "1: the restored ask keeps its first-asked time"
+tail -n +$((n0 + 1)) "$tmp/.herdr-queue/t/.log" > "$tmp/since"
+grep -q "restore w8:p2" "$tmp/since" || fail "1: the restore is logged"
+! grep -q "clear w8:p2 settled" "$tmp/since" || fail "1: a restored ask is not logged as settled"
+ny list | jq -e '[.[] | select(.pane=="w8:p2")] | length == 1' >/dev/null || fail "1: the restored ask is back in the list"
+# Two machine turns in a row (two peer acks) still leave it open.
+echo '{"prompt":"[peer] ack"}' | ny prompt; echo "$none" | ny stop
+echo '{"prompt":"[peer] ack again"}' | ny prompt; echo "$none" | ny stop
+test -e "$q" && jq -e '.ts == 1000' "$q" >/dev/null || fail "1: two machine turns in a row keep the ask, with its time"
+# The person's prompt answers it: the turn that follows leaves nothing.
+echo '{"prompt":"go with option 1"}' | ny prompt; echo "$none" | ny stop
+test ! -e "$q" && test ! -e "$q.working" || fail "2: a person's prompt answers the ask"
+grep -q "clear w8:p2 answered" "$tmp/.herdr-queue/t/.log" || fail "2: logged as answered"
+# A machine's turn that takes the ask back with ## ✓ Resolved drops it.
+echo "$ask" | ny stop; echo '{"prompt":"[peer] settled it"}' | ny prompt
+echo '{"last_assistant_message":"DONE\n\n## ✓ Resolved\nThe peer answered it."}' | ny stop
+test ! -e "$q" && test ! -e "$q.working" || fail "3: a Resolved line after a machine turn drops the ask"
+# A machine's turn that ends with a new ask replaces the old one.
+echo "$ask" | ny stop; echo '{"prompt":"[peer] new info"}' | ny prompt
+echo '{"last_assistant_message":"x\n\n## ⚑ Needs you\n**Ask:** a different one?\n**Reply with:** `1`"}' | ny stop
+jq -e '.ask | startswith("**Ask:** a different one?")' "$q" >/dev/null && test ! -e "$q.working" || fail "4: a new ask replaces the parked one"
 echo "$ask" | ny stop
 
 # A pane set going without a prompt (a background task, a timed wake) isn't sitting at its ask: out of the list while

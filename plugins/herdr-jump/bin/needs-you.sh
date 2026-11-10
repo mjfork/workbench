@@ -3,11 +3,13 @@
 # "## ⚑ Needs you" section. The herdr-jump mod calls `stop` and `prompt` with the JSON a Stop and a
 # UserPromptSubmit hook would get, so no hook settings are needed; `list` and `clear` feed its queue.
 #
-#   needs-you.sh stop     Stop hook: enqueue this pane's section; a turn that ends without one drops the pane's item
+#   needs-you.sh stop     Stop hook: enqueue this pane's section; a turn that ends without one drops the pane's item,
+#                         unless a machine started that turn and the item is parked (then it comes back)
 #   needs-you.sh prompt   UserPromptSubmit hook: the pane is working again; clear its item
 #
-# An item shows only while its pane sits at an ask: any prompt (an answer, a peer's message, automation) clears it,
-# and the turn that follows puts it back only if it ends with the section again.
+# An item shows only while its pane sits at an ask. The person's prompt answers it. A machine's prompt (a peer's
+# message, automation) only parks it while the turn runs: that turn did not answer it, so unless it ends with a new
+# ask or takes it back (## ✓ Resolved), it comes back as it was.
 #   needs-you.sh list     JSON array: queued asks + agents blocked on a dialog
 #   needs-you.sh clear <pane_id> [reason]   the queue's dismiss (reason: dismissed)
 #   needs-you.sh withdraw   an agent takes back its own ask, settled elsewhere (this pane)
@@ -166,8 +168,13 @@ stop)
     put_item false ""   # (the same ask again keeps its item, and its time: it has been waiting since it was first asked)
   elif printf '%s\n' "$msg" | grep -qiE '^#+[[:space:]]*(✓[[:space:]]*)?resolved'; then
     forget "$HERDR_PANE_ID" withdrawn     # the agent takes back its own ask
+  elif [ -e "$(item "$HERDR_PANE_ID").working" ]; then
+    # A machine started this turn (a person's prompt would have answered the ask, leaving nothing parked). The ask
+    # predates the turn and nothing settled it, so it is still open: back to the list, its times and repeat guard kept.
+    log "restore $HERDR_PANE_ID"
+    mv -f "$(item "$HERDR_PANE_ID").working" "$(item "$HERDR_PANE_ID")"
   else
-    # The pane is not sitting at an ask: whatever it asked before is not on screen, so it leaves the list.
+    # The person started this turn, or the pane had no ask: whatever it asked before is not on screen, so it leaves.
     forget "$HERDR_PANE_ID" settled
   fi
   [ "$({ cksum < "$(item "$HERDR_PANE_ID")"; } 2>/dev/null)" = "$before" ] || drop_cache

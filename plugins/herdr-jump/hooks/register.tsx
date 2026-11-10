@@ -271,7 +271,7 @@ const NEEDS_YOU_HEADING = /^#+\s*⚑\s*needs you/im
 // A turn that takes back its own ask, settled elsewhere: `## ✓ Resolved`, the script's test likewise.
 const RESOLVED_HEADING = /^#+\s*(✓\s*)?resolved/im
 // An async-mode turn that waits on no one: "**Possible next steps**" (or a heading) and no section. The script drops
-// the pane's item, the same test.
+// the pane's item, the same test, unless a machine started the turn and parked it (then it comes back).
 const NEXT_STEPS = /^(#+\s*|\*\*)possible next steps/im
 // A turn a `!` command started: it raises no prompt.submit, and its turn.start text is the command's output.
 const BASH_TURN = /^<bash-(input|stdout|stderr)>/
@@ -279,7 +279,7 @@ const BASH_TURN = /^<bash-(input|stdout|stderr)>/
 /**
  * True when the script's `stop` could change something after a turn that ended with `answer`: a section, a Resolved
  * heading or Possible next steps; or any turn while this pane has an item (shown, or hidden while it works), which a
- * turn ending without the section drops. Other turns skip a dozen short processes. An empty answer still goes: the
+ * turn ending without the section drops, or, parked by a machine's prompt, restores. Other turns skip a dozen short processes. An empty answer still goes: the
  * script then looks for the text in the transcript.
  */
 function isStopNeeded(answer: string, hasItem: boolean): boolean {
