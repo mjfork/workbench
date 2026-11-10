@@ -54,6 +54,9 @@ ny list | jq -e '[.[] | select(.pane=="w8:p2")] | length == 1' >/dev/null || fai
 echo '{"prompt":"[peer] ack"}' | ny prompt; echo "$none" | ny stop
 echo '{"prompt":"[peer] ack again"}' | ny prompt; echo "$none" | ny stop
 test -e "$q" && jq -e '.ts == 1000' "$q" >/dev/null || fail "1: two machine turns in a row keep the ask, with its time"
+# "Possible next steps" after a machine's turn only says that turn asked nothing new: the ask comes back.
+echo '{"prompt":"[peer] fyi"}' | ny prompt; echo '{"last_assistant_message":"Noted.\n\n**Possible next steps**\n1. Wait"}' | ny stop
+test -e "$q" && test ! -e "$q.working" && jq -e '.ts == 1000' "$q" >/dev/null || fail "1: Possible next steps after a machine turn restores the ask"
 # The person's prompt answers it: the turn that follows leaves nothing.
 echo '{"prompt":"go with option 1"}' | ny prompt; echo "$none" | ny stop
 test ! -e "$q" && test ! -e "$q.working" || fail "2: a person's prompt answers the ask"
