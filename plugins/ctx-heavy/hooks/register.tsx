@@ -16,6 +16,13 @@ const claudeDir = async ($: EngineInterface) => {
   return `${home.split('\\').join('/')}/.claude`
 }
 
+/**
+ * A pane id as a file name. Windows refuses ':' in a name (the engine's fs.write rejects it there and under WSL, and
+ * NTFS would make it a stream that shells cannot see), so there each ':' is written '_'; elsewhere the id is the name.
+ */
+const fileKey = async ($: EngineInterface, id: string) =>
+  (await $.env.get('OS')) === 'Windows_NT' || Boolean(await $.env.get('WSL_DISTRO_NAME')) ? id.split(':').join('_') : id
+
 
 const heavy = atom({ plugin: 'ctx-heavy', key: 'heavy' } as const, [])
 // The minute the cards were last drawn for: moved once a minute while rows show, so their ages stay current between
@@ -263,10 +270,13 @@ async function readReports($: EngineInterface, ctxDir: string, now: number, seen
     readDir($, `${ctxDir}/mode`, now, seen.modes, isDriven),
     readDir($, `${ctxDir}/cache`, now, seen.caches, cacheOf),
   ])
-  return [...reports.values()]
-    .filter(row => modes.get(`${row.pane}.json`) !== true)
-    .map(row => {
-      const cache = caches.get(`${row.pane}.json`)
+  // The mode and cache files are named by the pane's file key, which on Windows and WSL has '_' for ':'. A mode file
+  // set before that (it persists; cache files are rewritten each turn) is still read.
+  const named = await Promise.all([...reports.values()].map(async row => ({ row, name: `${await fileKey($, row.pane)}.json` })))
+  return named
+    .filter(({ row, name }) => (modes.get(name) ?? modes.get(`${row.pane}.json`)) !== true)
+    .map(({ row, name }) => {
+      const cache = caches.get(name)
       return cache === undefined ? row : { ...row, cache }
     })
 }

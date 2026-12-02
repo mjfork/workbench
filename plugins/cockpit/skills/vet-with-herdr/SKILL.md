@@ -37,7 +37,7 @@ herdr agent start r<n> --kind claude --pane "$pane" -- --model opus --effort med
 
 ## 3. Feed one stage at a time
 
-`/clear` before every stage: the map, reply and verdict live on the PR, so no stage needs the last one's context. Note the pane's `usd` from `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/ctx/<pane>.json` before each prompt.
+`/clear` before every stage: the map, reply and verdict live on the PR, so no stage needs the last one's context. Note the pane's `usd` from `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/ctx/<pane>.json` (on Windows and WSL each `:` in the pane id is `_` in the file name) before each prompt.
 
 | Stage | Prompt |
 |---|---|

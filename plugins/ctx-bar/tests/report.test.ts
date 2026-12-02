@@ -79,3 +79,13 @@ for (const [name, env, path] of [
     expect(writes.at(-1)?.path).not.toContain('\\')
   })
 }
+
+// Windows refuses ':' in a file name (and the engine's fs.write refuses it there and under WSL): '_' stands in.
+for (const [name, env] of [['Windows', { OS: 'Windows_NT' }], ['WSL', { WSL_DISTRO_NAME: 'Ubuntu' }]] as const) {
+  test(`on ${name} the report's file name has '_' for each ':' of the pane id`, async ($, on) => {
+    const { writes } = engine(on, { ...ENV, ...env })
+    await $.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true } as never)
+    expect(writes.at(-1)?.path).toBe('/home/ubuntu/.claude/ctx/w9B_p1.json')
+    expect(writes.at(-1)?.report.pane).toBe('w9B:p1')
+  })
+}

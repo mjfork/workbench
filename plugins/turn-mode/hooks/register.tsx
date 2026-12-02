@@ -16,6 +16,13 @@ const claudeDir = async ($: EngineInterface) => {
   return `${home.split('\\').join('/')}/.claude`
 }
 
+/**
+ * A pane id as a file name. Windows refuses ':' in a name (the engine's fs.write rejects it there and under WSL, and
+ * NTFS would make it a stream that shells cannot see), so there each ':' is written '_'; elsewhere the id is the name.
+ */
+const fileKey = async ($: EngineInterface, id: string) =>
+  (await $.env.get('OS')) === 'Windows_NT' || Boolean(await $.env.get('WSL_DISTRO_NAME')) ? id.split(':').join('_') : id
+
 
 // How a turn ends, per session (see modes.ts): async (the default), real-time or
 // agentic. The mode lives in ~/.claude/ctx/mode/<pane>.json, set by the footer
@@ -50,7 +57,14 @@ let poll: { cancel: () => void } | null = null
 /** This pane's mode, read fresh for each prompt (a toggle takes effect on the next one). */
 /** This pane's mode: its file when one is set, else async. */
 async function modeNow($: EngineInterface) {
-  const text = pane === null ? null : await $.fs.read(`${await claudeDir($)}/${MODE_REL}/${pane}.json`).then(String, () => null)
+  let text: string | null = null
+  if (pane !== null) {
+    const dir = `${await claudeDir($)}/${MODE_REL}`
+    const key = await fileKey($, pane)
+    text = await $.fs.read(`${dir}/${key}.json`).then(String, () => null)
+    // A file set before ':' became '_' on Windows is still read, so an upgrade keeps the pane's mode.
+    if (text === null && key !== pane) text = await $.fs.read(`${dir}/${pane}.json`).then(String, () => null)
+  }
   return text === null ? { mode: 'async' as const, driver: null, driverName: null } : parseMode(text)
 }
 
@@ -89,7 +103,7 @@ async function toggle($: EngineInterface) {
   await wake($)
   const mode = nextMode(await read($, shown))
   const file = { pane, mode, driver: null, setBy: 'human', at: await $.clock.now() }
-  await $.fs.write(`${await claudeDir($)}/${MODE_REL}/${pane}.json`, JSON.stringify(file) + '\n')
+  await $.fs.write(`${await claudeDir($)}/${MODE_REL}/${await fileKey($, pane)}.json`, JSON.stringify(file) + '\n')
   await update($, shown, () => mode)
 }
 

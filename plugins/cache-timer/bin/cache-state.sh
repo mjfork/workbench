@@ -9,12 +9,14 @@ target="${1:-}"; json="${2:-}"
 if [[ -z "$target" || "$target" == -h || "$target" == --help ]]; then
   sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 2
 fi
+# A pane id as a file name: Windows (and the engine under WSL) refuses ':' in a name, so there each ':' is '_'.
+file_key() { if [[ ${OS-} == Windows_NT || -n ${WSL_DISTRO_NAME-} ]]; then printf '%s' "${1//:/_}"; else printf '%s' "$1"; fi; }
 dir="${CACHE_STATE_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/ctx/cache}"
 info="$(herdr agent get "$target" 2>/dev/null || true)"
 pane="$(jq -r '.result.agent.pane_id // empty' <<<"$info" 2>/dev/null || true)"
 session="$(jq -r '.result.agent.agent_session.value // empty' <<<"$info" 2>/dev/null || true)"
 [[ -z "$pane" && "$target" =~ ^w[A-Za-z0-9]+:p[0-9]+$ ]] && pane="$target"
-file="$dir/$pane.json"
+file="$dir/$(file_key "$pane").json"
 if [[ -z "$pane" || ! -f "$file" ]]; then
   echo "${pane:-$target} unknown (no cache state recorded)"; exit 2
 fi

@@ -17,7 +17,8 @@ If that is empty, take the next step from the last few turns and say your guess 
   guessed next step.
 - **`/compact <instructions>`** otherwise.
 
-Size: `tokens` in `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/ctx/$HERDR_PANE_ID.json`, when it exists.
+Size: `tokens` in `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/ctx/$HERDR_PANE_ID.json`, when it exists (on Windows and WSL,
+`ctx/${HERDR_PANE_ID//:/_}.json`: each `:` in the pane id is `_` in the file name).
 
 ## 2. Write the instructions
 

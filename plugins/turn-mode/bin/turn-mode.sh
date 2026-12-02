@@ -9,6 +9,8 @@
 # --driver-name: the driver's session name as SendMessage takes it (ListAgents); without it the worker is told to look it up.
 set -euo pipefail
 dir="${TURN_MODE_DIR:-${CLAUDE_CONFIG_DIR:-$HOME/.claude}/ctx/mode}"
+# A pane id as a file name: Windows (and the engine under WSL) refuses ':' in a name, so there each ':' is '_'.
+file_key() { if [[ ${OS-} == Windows_NT || -n ${WSL_DISTRO_NAME-} ]]; then printf '%s' "${1//:/_}"; else printf '%s' "$1"; fi; }
 usage() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 pane_of() {
   local p; p="$(herdr agent get "$1" 2>/dev/null | jq -r '.result.agent.pane_id // empty' 2>/dev/null || true)"
@@ -17,10 +19,12 @@ pane_of() {
   printf '%s' "$p"
 }
 [[ $# -ge 1 && "$1" != -h && "$1" != --help ]] || usage
-pane="$(pane_of "$1")"; file="$dir/$pane.json"
+pane="$(pane_of "$1")"; file="$dir/$(file_key "$pane").json"
+# A mode set before ':' became '_' is still read; the next set rewrites it under the new name.
+read_file=$file; [[ -f $file || ! -f $dir/$pane.json ]] || read_file=$dir/$pane.json
 if [[ $# -eq 1 ]]; then
-  if [[ -f "$file" ]]; then
-    jq -r '"\(.pane) \(.mode)\(if .driver then " (driver \(.driver)\(if .driverName then ", \(.driverName)" else "" end))" else "" end), set by \(.setBy)"' "$file"
+  if [[ -f "$read_file" ]]; then
+    jq -r '"\(.pane) \(.mode)\(if .driver then " (driver \(.driver)\(if .driverName then ", \(.driverName)" else "" end))" else "" end), set by \(.setBy)"' "$read_file"
   else
     echo "$pane async (default)"
   fi

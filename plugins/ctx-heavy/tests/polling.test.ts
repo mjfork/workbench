@@ -27,12 +27,12 @@ function reports(): Record<string, File> {
   }
 }
 
-function engine(on: On, files: Record<string, File>) {
+function engine(on: On, files: Record<string, File>, extraEnv: Record<string, string> = {}) {
   const reads: string[] = []
   const lists: string[] = []
   const sets: string[] = []
   const clock = mock.clock(on, { now: NOW })
-  const env: Record<string, string> = { CLAUDE_CONFIG_DIR: '/home/ubuntu/.claude', HOME: '/home/ubuntu', HERDR_ENV: '1', HERDR_WORKSPACE_ID: 'w9B', HERDR_PANE_ID: 'w9B:p1' }
+  const env: Record<string, string> = { CLAUDE_CONFIG_DIR: '/home/ubuntu/.claude', HOME: '/home/ubuntu', HERDR_ENV: '1', HERDR_WORKSPACE_ID: 'w9B', HERDR_PANE_ID: 'w9B:p1', ...extraEnv }
   on('env.get', (_$, e) => ({ value: env[e.name] }))
   on('fs.list', (_$, e) => {
     // A poll lists three folders (reports, modes, caches): counted once, by the reports'.
@@ -324,4 +324,32 @@ test('a pane an agent drives is left out; each row carries its cache, and the fo
   await e.clock.advance(10_000)
   await settle()
   expect((JSON.parse(e.files[SUMMARY]!.text) as { rows: { pane: string }[] }).rows[0]!.pane).toBe('w6A:p1')
+})
+
+test("on Windows the mode and cache files are found under the pane id with '_' for ':'", async ($, on) => {
+  const files = reports()
+  for (const pane of ['w6A:p1', 'w6A:p2']) {
+    files[`${CTX}/${pane.replace(':', '_')}.json`] = files[`${CTX}/${pane}.json`]!
+    delete files[`${CTX}/${pane}.json`]
+  }
+  files[`${CTX}/mode/w6A_p2.json`] = { text: JSON.stringify({ pane: 'w6A:p2', mode: 'agentic' }), mtimeMs: NOW - 1000 }
+  files[`${CTX}/cache/w6A_p1.json`] = { text: JSON.stringify({ expiresAt: NOW + 600_000, ttlMs: 3_600_000, isWorking: false }), mtimeMs: NOW - 1000 }
+  const e = engine(on, files, { OS: 'Windows_NT' })
+  await started($)
+  const summary = JSON.parse(e.files[SUMMARY]!.text) as { rows: { pane: string; cache?: { expiresAt: number } }[] }
+  // The driven pane is left out, and the other carries its cache.
+  expect(summary.rows.map(r => r.pane)).toEqual(['w6A:p1', 'w71:p1', 'w67:p1', 'w8P:p1'])
+  expect(summary.rows[0]!.cache?.expiresAt).toBe(NOW + 600_000)
+})
+
+test('on WSL a mode file set before the change, named with ":", still keeps a driven pane out', async ($, on) => {
+  const files = reports()
+  files[`${CTX}/mode/w6A:p2.json`] = { text: JSON.stringify({ pane: 'w6A:p2', mode: 'agentic' }), mtimeMs: NOW - 1000 }
+  // A newer file under the new name wins: this pane was handed back to the person.
+  files[`${CTX}/mode/w6A:p1.json`] = { text: JSON.stringify({ pane: 'w6A:p1', mode: 'agentic' }), mtimeMs: NOW - 2000 }
+  files[`${CTX}/mode/w6A_p1.json`] = { text: JSON.stringify({ pane: 'w6A:p1', mode: 'async' }), mtimeMs: NOW - 1000 }
+  const e = engine(on, files, { WSL_DISTRO_NAME: 'Ubuntu' })
+  await started($)
+  const summary = JSON.parse(e.files[SUMMARY]!.text) as { rows: { pane: string }[] }
+  expect(summary.rows.map(r => r.pane)).toEqual(['w6A:p1', 'w71:p1', 'w67:p1', 'w8P:p1'])
 })

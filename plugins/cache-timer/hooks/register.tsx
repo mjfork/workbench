@@ -18,6 +18,13 @@ const claudeDir = async ($: EngineInterface) => {
   return `${home.split('\\').join('/')}/.claude`
 }
 
+/**
+ * A pane id as a file name. Windows refuses ':' in a name (the engine's fs.write rejects it there and under WSL, and
+ * NTFS would make it a stream that shells cannot see), so there each ':' is written '_'; elsewhere the id is the name.
+ */
+const fileKey = async ($: EngineInterface, id: string) =>
+  (await $.env.get('OS')) === 'Windows_NT' || Boolean(await $.env.get('WSL_DISTRO_NAME')) ? id.split(':').join('_') : id
+
 // On Windows a bare 'bash' finds WSL's launcher (System32\bash.exe) before Git Bash, which runs the script inside a
 // Linux distro where the Windows paths do not exist: name Git Bash by path there.
 const bash = async ($: EngineInterface) => {
@@ -174,7 +181,7 @@ async function writeState($: EngineInterface): Promise<void> {
     handoff: await handoffForState($),
     at: await $.clock.now(),
   }
-  await $.fs.write(`${await claudeDir($)}/ctx/cache/${pane ?? session}.json`, JSON.stringify(state) + '\n').catch(err => $.ui.log(`could not write the cache state: ${String(err).slice(0, 120)}`))
+  await $.fs.write(`${await claudeDir($)}/ctx/cache/${await fileKey($, pane ?? session)}.json`, JSON.stringify(state) + '\n').catch(err => $.ui.log(`could not write the cache state: ${String(err).slice(0, 120)}`))
 }
 
 /** The timer fired, or the person is back: the footer is redrawn at the time, the handoff tried if due, the next wake set. */

@@ -14,7 +14,7 @@ export const TRANSCRIPT = {
 }
 
 /** Stands in for the engine; `files` is the disk, `contexts` what each prompt carried, `reads` how often the mode file was read. */
-export function engine(on: On, opts: { cwd?: string } = {}) {
+export function engine(on: On, opts: { cwd?: string; env?: Record<string, string> } = {}) {
   const files: Record<string, string> = {}
   const contexts: string[][] = []
   // The conversation as the next request reads it: each prompt adds a question and an answer, a compaction leaves a summary.
@@ -22,7 +22,7 @@ export function engine(on: On, opts: { cwd?: string } = {}) {
   on('session.messages', () => ({ value: [...conversation] }) as never)
   const reads = { mode: 0 }
   const clock = mock.clock(on)
-  on('env.get', (_$, e) => ({ value: ({ CLAUDE_CONFIG_DIR: '/home/ubuntu/.claude', HERDR_ENV: '1', HERDR_PANE_ID: 'w9B:p1', HERDR_WORKSPACE_ID: 'w9B' } as Record<string, string>)[e.name] }))
+  on('env.get', (_$, e) => ({ value: ({ CLAUDE_CONFIG_DIR: '/home/ubuntu/.claude', HERDR_ENV: '1', HERDR_PANE_ID: 'w9B:p1', HERDR_WORKSPACE_ID: 'w9B', ...opts.env } as Record<string, string>)[e.name] }))
   on('fs.read', (_$, e) => {
     if (e.path === MODE_FILE) reads.mode++
     return files[e.path] !== undefined ? { value: files[e.path]! } : ({ deny: 'ENOENT' } as never)

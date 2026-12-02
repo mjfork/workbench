@@ -17,6 +17,13 @@ const claudeDir = async ($: EngineInterface) => {
   return `${home.split('\\').join('/')}/.claude`
 }
 
+/**
+ * A pane id as a file name. Windows refuses ':' in a name (the engine's fs.write rejects it there and under WSL, and
+ * NTFS would make it a stream that shells cannot see), so there each ':' is written '_'; elsewhere the id is the name.
+ */
+const fileKey = async ($: EngineInterface, id: string) =>
+  (await $.env.get('OS')) === 'Windows_NT' || Boolean(await $.env.get('WSL_DISTRO_NAME')) ? id.split(':').join('_') : id
+
 
 const snapshot = atom({ plugin: 'ctx-bar', key: 'snapshot' } as const, null)
 const isHidden = atom({ plugin: 'ctx-bar', key: 'isHidden' } as const, false)
@@ -122,7 +129,7 @@ export async function writeReport($: EngineInterface, where: HerdrPane, isEnded 
     usd: usage.cost?.usd ?? 0,
     turns: await read($, turns),
   }
-  await $.fs.write(`${await claudeDir($)}/ctx/${where.pane}.json`, JSON.stringify(report))
+  await $.fs.write(`${await claudeDir($)}/ctx/${await fileKey($, where.pane)}.json`, JSON.stringify(report))
 }
 
 export const register: Register = on => {

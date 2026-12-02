@@ -30,3 +30,24 @@ test("the footer toggle shows a driver's mode, and a click writes the pane's mod
   await $.prompt.submit(say('go'))
   expect(contexts[0]!.join()).toContain('[turn mode: real-time]')
 })
+
+// Windows refuses ':' in a file name: there the mode file has '_' for each ':' of the pane id. One set before that
+// change is still read, so an upgrade keeps the pane's mode.
+test("on Windows a click writes the mode file with '_' for ':', and an older file named with ':' is still read", async ($, on) => {
+  const { files, setMode, clock, start } = engine(on, { env: { OS: 'Windows_NT' } })
+  await $.session.start(start)
+  const footer = () => $.ui.mount({ plugin: 'turn-mode', surface: 'terminal', component: 'SessionMode', props: { modes: [] } })
+  await $.prompt.edit(type('', 'x'))
+  setMode('agentic', 'w9R:p3')
+  await clock.advance(3000)
+  expect(await (await footer()).find({ text: /agentic/ })).toBeDefined()
+
+  await (await footer()).press({ key: 'turn-mode' })
+  const WIN_FILE = MODE_FILE.replace('w9B:p1', 'w9B_p1')
+  expect(JSON.parse(files[WIN_FILE]!)).toMatchObject({ pane: 'w9B:p1', mode: 'async', setBy: 'human' })
+  // The new name wins over the old one from then on.
+  await (await footer()).press({ key: 'turn-mode' })
+  await clock.advance(3000)
+  expect(JSON.parse(files[WIN_FILE]!).mode).toBe('realtime')
+  expect(await (await footer()).find({ text: /real-?time/ })).toBeDefined()
+})

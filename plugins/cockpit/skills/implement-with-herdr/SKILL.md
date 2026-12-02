@@ -124,6 +124,8 @@ herdr agent start w1 --kind claude --pane "$pane" -- --model <m> --effort <e> --
 "$tm" w1 agentic --driver "$HERDR_PANE_ID" --driver-name "$me"
 ```
 
+herdr has no `agent stop`: end a worker's session with `herdr agent prompt <name> "/exit"`, or close its tab.
+
 **Every file you hand a worker lives in its own worktree.** A file in your checkout (`.cockpit/`, a plan you have not
 committed) is outside the worker's working directory, and each read stops it on Claude Code's "Read outside the
 working directories" prompt. Copy it into the worker's worktree (`<worktree>/.cockpit/`, git-excluded) and give that path.
@@ -159,7 +161,7 @@ resend with `/mattpocock-skills:tdd <ticket-id>` as the first line. With no buil
 `Build ticket <ticket-id>: write failing tests for its acceptance criteria, make them pass, run the full test suite.`
 and the rest is the same.
 
-Before each prompt, note the pane's `usd` from `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/ctx/<pane>.json`. The ticket's cost is
+Before each prompt, note the pane's `usd` from `${CLAUDE_CONFIG_DIR:-$HOME/.claude}/ctx/<pane>.json` (on Windows and WSL each `:` in the pane id is `_` in the file name). The ticket's cost is
 the reading at `DONE` minus that one, or the whole reading if it went down (a `/clear` started a new session).
 
 On `DONE`:

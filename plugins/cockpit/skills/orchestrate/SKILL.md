@@ -115,7 +115,8 @@ working directories" prompt. Copy it into the worker's worktree (`<worktree>/.co
 
 ## 5. Keep the workers lean
 
-- cockpit's ctx-bar writes each session's context size to `$CLAUDE_CONFIG_DIR/ctx/<pane>.json` (`tokens`, `window`).
+- cockpit's ctx-bar writes each session's context size to `$CLAUDE_CONFIG_DIR/ctx/<pane>.json` (`tokens`, `window`;
+  on Windows and WSL each `:` in the pane id is `_` in the file name).
   Check it instead of asking. A worker over about 60% that is between tasks and idle: send `/compact`.
 - A finished lane's tab is a warm session: for the next queued lane, `herdr agent prompt lane-a "/clear"`, then send
   the new lane's prompt. No startup, no new process.

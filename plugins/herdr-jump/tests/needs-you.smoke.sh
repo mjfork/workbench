@@ -271,4 +271,14 @@ stale; [ "$(listed_owner)" = w8:p2 ] || fail "a driver that is not a live agent 
 [ "$(dialogs)" = 1 ] || fail "a driver that is not live is not told"
 test ! -e "$tmp/.herdr-queue/t/.dialog-w8_p3" || fail "the stretch ends when no live driver has the dialog"
 rm -f "$CLAUDE_CONFIG_DIR/ctx/mode/w8:p3.json"
+# On Windows the mode file has _ for each : of the pane id (Windows refuses : in a name); one set before that is still read.
+rm -f "$CLAUDE_CONFIG_DIR"/ctx/mode/*.json; ny clear w8:p2 2>/dev/null || true
+echo '{"pane":"w8:p2","mode":"agentic","driver":"w9:p1"}' > "$CLAUDE_CONFIG_DIR/ctx/mode/w8_p2.json"
+: > "$tmp/prompted"; echo "$ask" | OS=Windows_NT ny stop
+grep -q "turn-mode ask" "$tmp/prompted" || fail "on Windows an agentic session's mode file is found under w8_p2.json"
+ny clear w8:p2; rm -f "$CLAUDE_CONFIG_DIR/ctx/mode/w8_p2.json"
+echo '{"pane":"w8:p2","mode":"agentic","driver":"w9:p1"}' > "$CLAUDE_CONFIG_DIR/ctx/mode/w8:p2.json"
+: > "$tmp/prompted"; echo "$ask" | OS=Windows_NT ny stop
+grep -q "turn-mode ask" "$tmp/prompted" || fail "on Windows a mode file set before the change is still read"
+ny clear w8:p2; rm -f "$CLAUDE_CONFIG_DIR/ctx/mode/w8:p2.json"
 echo "needs-you.sh: all checks passed"

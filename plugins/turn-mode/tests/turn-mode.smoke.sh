@@ -18,4 +18,10 @@ ok "--driver-name without --driver is refused" '! bash "$S" w1:p4 agentic --driv
 ok "a pane id is not a session name" '! bash "$S" w1:p4 agentic --driver w1:p1 --driver-name w1:p1 2>/dev/null'
 ok "async still refuses --driver" '! bash "$S" w1:p4 async --driver w1:p1 2>/dev/null'
 ok "async clears the file's driver" 'bash "$S" w1:p2 async >/dev/null && [[ $(jq -r .driver "$T/mode/w1:p2.json") == null ]]'
+OS=Windows_NT bash "$S" w1:p5 agentic --driver w1:p1 >/dev/null
+ok "on Windows the file has _ for :" '[[ -f $T/mode/w1_p5.json && ! -e $T/mode/w1:p5.json && $(jq -r .pane "$T/mode/w1_p5.json") == w1:p5 ]]'
+ok "on Windows it reads that file back" '[[ $(OS=Windows_NT bash "$S" w1:p5) == "w1:p5 agentic (driver w1:p1), set by w9:p9" ]]'
+echo '{"pane":"w1:p6","mode":"realtime","driver":null,"setBy":"old"}' > "$T/mode/w1:p6.json"
+ok "on Windows a file set before the change is still read" '[[ $(OS=Windows_NT bash "$S" w1:p6) == "w1:p6 realtime, set by old" ]]'
+ok "elsewhere the name is the pane id, as before" '[[ -f $T/mode/w1:p2.json && ! -e $T/mode/w1_p2.json ]]'
 [[ $fails == 0 ]] && echo PASS || { echo "$fails failed"; exit 1; }

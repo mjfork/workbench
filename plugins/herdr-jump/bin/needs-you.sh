@@ -79,8 +79,11 @@ park() {
 }
 item() { printf '%s/%s.json' "$dir" "${1//:/_}"; }
 # The driver pane of an agentic session (turn-mode), else nothing.
+# A pane id as a file name: Windows (and the engine under WSL) refuses ':' in a name, so there each ':' is '_'.
+file_key() { if [[ ${OS-} == Windows_NT || -n ${WSL_DISTRO_NAME-} ]]; then printf '%s' "${1//:/_}"; else printf '%s' "$1"; fi; }
 driver_of() {
-  local f="$claude_dir/ctx/mode/$1.json"
+  local f="$claude_dir/ctx/mode/$(file_key "$1").json"
+  [ -f "$f" ] || f="$claude_dir/ctx/mode/$1.json"  # a mode set before ':' became '_'
   [ -f "$f" ] && jq -r 'select(.mode == "agentic") | .driver // empty' "$f" 2>/dev/null
 }
 # Text an agent wrote, made safe to pass on: no escape sequences or other controls (line breaks and tabs kept), no
