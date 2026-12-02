@@ -73,6 +73,11 @@ From the plan's tasks or the tickets' blocking edges, build the dependency graph
 Stagger starts by a few seconds; each worker is a whole Claude session (a few hundred MB). Run at most **6** at
 once, **3** when `memory_pressure | tail -1` shows under 25% free or `sysctl -n vm.loadavg` is over 15. Queue the rest.
 
+**On Windows (Git Bash), `export MSYS_NO_PATHCONV=1` first.** Otherwise Git Bash rewrites every argument that starts
+with `/`, so `herdr agent prompt w1 "/exit"` delivers `C:/Program Files/Git/exit`, and so do `/clear`, `/model`,
+`/effort` and the build skill's command. It also stops `$PWD` (`/c/...`) being converted, so pass
+`--cwd "$(pwd -W)"` there.
+
 ```bash
 tab=$(herdr tab create --workspace "$HERDR_WORKSPACE_ID" --cwd "$PWD" --label lane-a --no-focus)
 pane=$(printf '%s' "$tab" | jq -r '.result.root_pane.pane_id')
@@ -93,6 +98,10 @@ takes it over.
 Use the skill the person chose for the job (`/mattpocock-skills:implement <tickets>` works the same way). The prompt
 carries the slash command, the lane file path, and those three rules; nothing pasted from your context.
 
+**Every file you hand a worker lives in its own worktree.** A file in your checkout (`.cockpit/`, a plan you have not
+committed) is outside the worker's working directory, and each read stops it on Claude Code's "Read outside the
+working directories" prompt. Copy it into the worker's worktree (`<worktree>/.cockpit/`, git-excluded) and give that path.
+
 ## 4. Keep your own context thin
 
 - **Never read a worker's transcript.** Read its lane ledger, its status line
@@ -112,6 +121,7 @@ carries the slash command, the lane file path, and those three rules; nothing pa
   the new lane's prompt. No startup, no new process.
 - **Close aggressively:** once nothing is queued for a tab or pane, close it (`herdr tab close <tab_id>`,
   `herdr pane close <pane_id>`); idle ones waste resources. Close only what you created.
+- herdr has no `agent stop`: end a worker's session with `herdr agent prompt <name> "/exit"`, or close its tab.
 
 ## 6. Merge and finish
 

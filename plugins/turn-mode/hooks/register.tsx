@@ -3,13 +3,17 @@ import type { EngineInterface, Register } from 'claude-code'
 
 import { isPeerOrigin, keyOf, MODE_REL, nextMode, parseMode, textFor } from './modes'
 
-/** The Claude config folder, as Claude Code itself reads it from CLAUDE_CONFIG_DIR. Unset, it is ~/.claude, where Claude Code keeps it. */
+/**
+ * The Claude config folder, as Claude Code itself reads it from CLAUDE_CONFIG_DIR. Unset, it is ~/.claude, where Claude Code keeps it.
+ * Windows panes started from PowerShell have USERPROFILE but no HOME, and paths there come with backslashes, which
+ * Git Bash globs cannot read: fall back to USERPROFILE and use forward slashes throughout.
+ */
 const claudeDir = async ($: EngineInterface) => {
   const dir = await $.env.get('CLAUDE_CONFIG_DIR')
-  if (dir) return dir
-  const home = await $.env.get('HOME')
-  if (!home) throw new Error('neither CLAUDE_CONFIG_DIR nor HOME is set')
-  return `${home}/.claude`
+  if (dir) return dir.split('\\').join('/')
+  const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE'))
+  if (!home) throw new Error('none of CLAUDE_CONFIG_DIR, HOME or USERPROFILE is set')
+  return `${home.split('\\').join('/')}/.claude`
 }
 
 

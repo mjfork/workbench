@@ -20,6 +20,14 @@ status() {
     | grep -oE '^[^A-Za-z]*(DONE|BLOCKED:|NEEDS-INPUT:|WAITING:).*' | sed -E 's/^[^A-Za-z]*//' | tail -1
 }
 
+# When there is no status line, what the pane did show (or why it could not be read), so the driver need not guess.
+seen() {
+  local out
+  out=$(herdr agent read "$worker" --source recent-unwrapped --lines 40 2>&1) || { echo "read failed: ${out:0:120}"; return; }
+  out=$(printf '%s\n' "$out" | tr -d '\r' | grep -v '^[[:space:]]*$' | tail -1)
+  echo "last line: ${out:0:120}"
+}
+
 # Run right after a prompt, the worker may not have started yet, and the pane still shows the last ticket's
 # status. Give it a minute to start; one that finished within it is already idle, and the loop reads its status.
 herdr agent wait "$worker" --until working --timeout "$(( timeout_ms < 60000 ? timeout_ms : 60000 ))" >/dev/null 2>&1
@@ -32,7 +40,7 @@ while :; do
   case $last in
     WAITING:*) ;;
     DONE*|BLOCKED:*|NEEDS-INPUT:*) echo "$worker $last"; exit 0 ;;
-    *) echo "$worker ${last:-no status line}"; exit 0 ;;  # a turn end without a status: the driver reads the pane
+    *) echo "$worker ${last:-no status line ($(seen))}"; exit 0 ;;  # a turn end without a status: the driver reads the pane
   esac
   # WAITING: the worker is idle until its job's wake-up starts a new turn. Wait for that, then for its end.
   l=$(left); (( l > 0 )) || break

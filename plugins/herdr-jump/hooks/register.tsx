@@ -7,13 +7,26 @@ import { plainBlock, plainText } from './text'
 import { findPanes, isPaneId, paneById, placeOf, rowsOf, workspaceByIdOrNumber } from './panes'
 import type { AgentJson, PaneJson, TabJson, WorkspaceJson } from './panes'
 
-/** The Claude config folder, as Claude Code itself reads it from CLAUDE_CONFIG_DIR. Unset, it is ~/.claude, where Claude Code keeps it. */
+/**
+ * The Claude config folder, as Claude Code itself reads it from CLAUDE_CONFIG_DIR. Unset, it is ~/.claude, where Claude Code keeps it.
+ * Windows panes started from PowerShell have USERPROFILE but no HOME, and paths there come with backslashes, which
+ * Git Bash globs cannot read: fall back to USERPROFILE and use forward slashes throughout.
+ */
 const claudeDir = async ($: EngineInterface) => {
   const dir = await $.env.get('CLAUDE_CONFIG_DIR')
-  if (dir) return dir
-  const home = await $.env.get('HOME')
-  if (!home) throw new Error('neither CLAUDE_CONFIG_DIR nor HOME is set')
-  return `${home}/.claude`
+  if (dir) return dir.split('\\').join('/')
+  const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE'))
+  if (!home) throw new Error('none of CLAUDE_CONFIG_DIR, HOME or USERPROFILE is set')
+  return `${home.split('\\').join('/')}/.claude`
+}
+
+// On Windows a bare 'bash' finds WSL's launcher (System32\bash.exe) before Git Bash, which runs the script inside a
+// Linux distro where the Windows paths do not exist: name Git Bash by path there.
+const bash = async ($: EngineInterface) => {
+  if ((await $.env.get('OS')) !== 'Windows_NT') return 'bash'
+  const configured = await $.env.get('CLAUDE_CODE_GIT_BASH_PATH')
+  if (configured) return configured
+  return `${(await $.env.get('ProgramFiles')) || 'C:\\Program Files'}\\Git\\bin\\bash.exe`
 }
 
 const PANE = 'herdr-jump'
@@ -101,7 +114,7 @@ function watchFocus($: EngineInterface): void {
   isWatchingFocus = true
   void (async () => {
     try {
-      for await (const { stream, text } of $.process.spawn({ argv: ['bash', focusWatch($)] })) {
+      for await (const { stream, text } of $.process.spawn({ argv: [await bash($), focusWatch($)] })) {
         if (stream === 'stdout' && text.includes('focused')) onFocused($)
       }
     } catch {
@@ -187,7 +200,7 @@ async function trackFocus($: EngineInterface): Promise<FocusHistory> {
 async function focusItem($: EngineInterface, item: QueueItem): Promise<void> {
   const focused = await $.process.run(['herdr', 'agent', 'focus', item.pane])
   if (focused.exitCode !== 0) await $.process.run(['herdr', 'workspace', 'focus', item.workspace])
-  await $.process.run(['bash', needsYou($), 'seen', item.pane]).catch(() => null)
+  await $.process.run([await bash($), needsYou($), 'seen', item.pane]).catch(() => null)
   await refreshQueue($, false).catch(() => {})
 }
 
@@ -256,14 +269,18 @@ async function pollFocus($: EngineInterface): Promise<void> {
  */
 function feedQueue($: EngineInterface, action: 'stop' | 'prompt', input: Record<string, unknown>): void {
   if (pane === null) return
-  void $.process.run(['bash', needsYou($), action], { stdin: JSON.stringify(input), timeoutMs: 20_000 })
+  void bash($)
+    .then(sh => $.process.run([sh, needsYou($), action], { stdin: JSON.stringify(input), timeoutMs: 20_000 }))
     .then(() => refreshQueue($, false))
     .catch(() => {})
 }
 
-/** A file in the script's queue folder for this herdr server. */
-const queueFile = async ($: EngineInterface, name: string) =>
-  `${await $.env.get('HOME')}/.herdr-queue/${(await $.env.get('HERDR_SESSION')) ?? 'default'}/${name}`
+/** A file in the script's queue folder for this herdr server, under the home Git Bash gives the script (USERPROFILE
+ * on a Windows pane with no HOME). */
+const queueFile = async ($: EngineInterface, name: string) => {
+  const home = ((await $.env.get('HOME')) || (await $.env.get('USERPROFILE')) || '').split('\\').join('/')
+  return `${home}/.herdr-queue/${(await $.env.get('HERDR_SESSION')) ?? 'default'}/${name}`
+}
 
 // The script's own test for a "Needs you" heading (awk, case-blind, on each line of the message); `\s` here also takes
 // spaces awk would not, which only starts the script more often.
@@ -340,7 +357,7 @@ async function refreshQueue($: EngineInterface, isForced = true): Promise<void> 
     if (isListing && !isForced) return
     isListing = true
     try {
-      const listed = await $.process.run(['bash', needsYou($), 'list'], { timeoutMs: LIST_TIMEOUT_MS })
+      const listed = await $.process.run([await bash($), needsYou($), 'list'], { timeoutMs: LIST_TIMEOUT_MS })
       if (listed.exitCode !== 0) return
       parsed = JSON.parse(listed.stdout)
     } finally {
@@ -546,7 +563,7 @@ export const register: Register = on => {
       await focusItem($, item)
     }
     const dismiss = async (item: QueueItem) => {
-      await $.process.run(['bash', needsYou($), 'clear', item.pane])
+      await $.process.run([await bash($), needsYou($), 'clear', item.pane])
       await refreshQueue($)
     }
 

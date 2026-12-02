@@ -9,9 +9,9 @@ const QUEUE = [
 
 type Seen = { runs: string[][]; opened: string[]; toasts: string[] }
 
-function engine(on: On, queue: readonly unknown[] = QUEUE, paneId?: string): Seen {
+function engine(on: On, queue: readonly unknown[] = QUEUE, paneId?: string, extraEnv: Record<string, string> = {}): Seen {
   const seen: Seen = { runs: [], opened: [], toasts: [] }
-  on('env.get', (_$, e) => ({ value: ({ CLAUDE_CONFIG_DIR: '/home/ubuntu/.claude', HERDR_ENV: '1', HERDR_WORKSPACE_ID: 'w8Q', ...(paneId ? { HERDR_PANE_ID: paneId } : {}) } as Record<string, string>)[e.name] }))
+  on('env.get', (_$, e) => ({ value: ({ CLAUDE_CONFIG_DIR: '/home/ubuntu/.claude', HERDR_ENV: '1', HERDR_WORKSPACE_ID: 'w8Q', ...(paneId ? { HERDR_PANE_ID: paneId } : {}), ...extraEnv } as Record<string, string>)[e.name] }))
   on('prompt.edit', (_$, e) => ({ text: e.text, cursor: e.cursor }) as never)
   on('ui.toast', (_$, e) => {
     seen.toasts.push(String(e.text))
@@ -136,3 +136,22 @@ test('/needs-me with only this pane waiting stays put', async ($, on) => {
   expect(focusRuns(seen)).toEqual([])
   expect(seen.toasts).toEqual(['Only this session is waiting on you.'])
 })
+
+// On Windows a bare 'bash' finds WSL's launcher first: the queue script runs under Git Bash, named by path.
+for (const [name, env, sh] of [
+  ['the default Git Bash', { OS: 'Windows_NT', ProgramFiles: 'D:\\Apps' }, 'D:\\Apps\\Git\\bin\\bash.exe'],
+  ['the Git Bash Claude Code is told of', { OS: 'Windows_NT', CLAUDE_CODE_GIT_BASH_PATH: 'E:\\git\\bin\\bash.exe' }, 'E:\\git\\bin\\bash.exe'],
+] as const) {
+  test(`on Windows the queue script runs under ${name}`, async ($, on) => {
+    const seen = engine(on, QUEUE, undefined, env)
+    await $.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true } as never)
+    await $.prompt.edit(KEY)
+    await new Promise(r => setTimeout(r, 20))
+    const footer = await $.ui.mount({ plugin: 'herdr-jump', surface: 'terminal', component: 'SessionMode', props: { modes: [] } })
+    await footer.press({ key: 'queue' })
+    const pane = await $.ui.mount({ plugin: 'herdr-jump', surface: 'terminal', component: 'Pane', requestId: 'herdr-queue', props: PANE_PROPS })
+    await pane.press({ key: 'go-w6N:p7' })
+    expect(seen.runs).toContainEqual([sh, expect.stringMatching(/\/bin\/needs-you\.sh$/), 'seen', 'w6N:p7'])
+    expect(seen.runs.some(argv => argv[0] === 'bash')).toBe(false)
+  })
+}

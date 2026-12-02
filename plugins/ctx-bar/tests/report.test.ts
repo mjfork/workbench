@@ -64,3 +64,18 @@ test('outside herdr nothing is written', async ($, on) => {
   await $.session.measure({ context: { tokens: 150_000, window: 1_000_000, percent: 15 }, rateLimits: [], changed: ['context'] })
   expect(writes).toEqual([])
 })
+
+// Windows panes started from PowerShell have USERPROFILE but no HOME, and backslashed paths.
+for (const [name, env, path] of [
+  ['USERPROFILE when there is no HOME', { USERPROFILE: 'D:\\Profiles\\dev' }, 'D:/Profiles/dev/.claude/ctx/w9B:p1.json'],
+  ['a backslashed CLAUDE_CONFIG_DIR', { CLAUDE_CONFIG_DIR: 'C:\\cfg\\claude', HOME: '/home/ubuntu' }, 'C:/cfg/claude/ctx/w9B:p1.json'],
+  ['HOME before USERPROFILE', { HOME: '/home/ubuntu', USERPROFILE: 'D:\\Profiles\\dev' }, '/home/ubuntu/.claude/ctx/w9B:p1.json'],
+] as const) {
+  test(`the report goes under ${name}, with forward slashes`, async ($, on) => {
+    const { writes } = engine(on, { HERDR_ENV: '1', HERDR_PANE_ID: 'w9B:p1', HERDR_WORKSPACE_ID: 'w9B', ...env })
+    await $.session.start({ cwd: '/tmp', surface: 'terminal', isInteractive: true } as never)
+    // A drive path is absolute only on Windows; elsewhere the engine resolves it against the cwd, so match its end.
+    expect(writes.at(-1)?.path.endsWith(path)).toBe(true)
+    expect(writes.at(-1)?.path).not.toContain('\\')
+  })
+}

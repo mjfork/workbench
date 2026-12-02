@@ -5,13 +5,26 @@ import { CACHE_COLOR, cacheLabel, cacheState, cardLines, nextWake, handoffDue, h
 import type { CacheParams } from './cache'
 import type { Handoff } from '../types'
 
-/** The Claude config folder, as Claude Code itself reads it from CLAUDE_CONFIG_DIR. Unset, it is ~/.claude, where Claude Code keeps it. */
+/**
+ * The Claude config folder, as Claude Code itself reads it from CLAUDE_CONFIG_DIR. Unset, it is ~/.claude, where Claude Code keeps it.
+ * Windows panes started from PowerShell have USERPROFILE but no HOME, and paths there come with backslashes, which
+ * Git Bash globs cannot read: fall back to USERPROFILE and use forward slashes throughout.
+ */
 const claudeDir = async ($: EngineInterface) => {
   const dir = await $.env.get('CLAUDE_CONFIG_DIR')
-  if (dir) return dir
-  const home = await $.env.get('HOME')
-  if (!home) throw new Error('neither CLAUDE_CONFIG_DIR nor HOME is set')
-  return `${home}/.claude`
+  if (dir) return dir.split('\\').join('/')
+  const home = (await $.env.get('HOME')) || (await $.env.get('USERPROFILE'))
+  if (!home) throw new Error('none of CLAUDE_CONFIG_DIR, HOME or USERPROFILE is set')
+  return `${home.split('\\').join('/')}/.claude`
+}
+
+// On Windows a bare 'bash' finds WSL's launcher (System32\bash.exe) before Git Bash, which runs the script inside a
+// Linux distro where the Windows paths do not exist: name Git Bash by path there.
+const bash = async ($: EngineInterface) => {
+  if ((await $.env.get('OS')) !== 'Windows_NT') return 'bash'
+  const configured = await $.env.get('CLAUDE_CODE_GIT_BASH_PATH')
+  if (configured) return configured
+  return `${(await $.env.get('ProgramFiles')) || 'C:\\Program Files'}\\Git\\bin\\bash.exe`
 }
 
 // The cache timer: when the main conversation's last response landed (null: no
@@ -65,7 +78,7 @@ let transcript: { session: string; path: string; isGiven: boolean } | null = nul
 
 /** The path of the transcript of session `id`, by a glob over the config folder's projects; null when there is none yet. */
 async function findTranscript($: EngineInterface, id: string): Promise<string | null> {
-  const found = await $.process.run(['bash', '-c', 'ls "$1"/projects/*/"$2".jsonl 2>/dev/null | head -1', '_', await claudeDir($), id], { timeoutMs: 5000 }).catch(() => null)
+  const found = await $.process.run([await bash($), '-c', 'ls "$1"/projects/*/"$2".jsonl 2>/dev/null | head -1', '_', await claudeDir($), id], { timeoutMs: 5000 }).catch(() => null)
   const path = found?.exitCode === 0 ? found.stdout.trim() : ''
   return path === '' ? null : path
 }

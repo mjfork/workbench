@@ -39,7 +39,9 @@ play '⏺ WAITING: CI run' '-'
 out=$(bash "$S" --timeout 5000 w1); rc=$?
 ok "a wait that runs out exits 124 with the last status" '[[ $rc == 124 && $out == "w1 TIMEOUT (last: WAITING: CI run)" ]]'
 play 'just text'
-ok "a turn end without a status line says so" '[[ $(bash "$S" w1) == "w1 no status line" ]]'
+ok "a turn end without a status line says so, with the pane's last line" '[[ $(bash "$S" w1) == "w1 no status line (last line: just text)" ]]'
+play '● WAITING: ix-tester job 7' '~' '● DONE'
+ok "a ● bullet before WAITING and DONE is stripped" '[[ $(bash "$S" w1) == "w1 DONE" ]]'
 rm -f "$T/n" "$T/screen" "$T/calls"; printf '%s\n' - '⏺ DONE' > "$T/script"
 ok "a worker that finished before the waiter started still reports" '[[ $(bash "$S" w1) == "w1 DONE" ]]'
 ok "no worker is a usage error" 'bash "$S" >/dev/null 2>&1; [[ $? == 2 ]]'

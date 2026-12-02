@@ -12,12 +12,13 @@ const DONE = { reason: 'answer', durationMs: 1, isAborted: false, turnId: 't1' }
 const ASK = 'Done.\n\n## ⚑ Needs you\n**Ask:** Approve?'
 const settle = () => new Promise(r => setTimeout(r, 20))
 
-function engine(on: On, files: Record<string, { text: string; mtimeMs?: number }> = {}, queue: readonly unknown[] = []) {
+function engine(on: On, files: Record<string, { text: string; mtimeMs?: number }> = {}, queue: readonly unknown[] = [], envOver?: Record<string, string>) {
   const runs: string[][] = []
+  const paths: string[] = []
   const writes: string[] = []
   let draws = 0
   const clock = mock.clock(on, { now: 100_000 })
-  const env: Record<string, string> = { CLAUDE_CONFIG_DIR: `${HOME}/.claude`, HOME, HERDR_ENV: '1', HERDR_WORKSPACE_ID: 'w9B', HERDR_PANE_ID: 'w9B:p1' }
+  const env: Record<string, string> = envOver ?? { CLAUDE_CONFIG_DIR: `${HOME}/.claude`, HOME, HERDR_ENV: '1', HERDR_WORKSPACE_ID: 'w9B', HERDR_PANE_ID: 'w9B:p1' }
   on('env.get', (_$, e) => ({ value: env[e.name] }))
   on('prompt.edit', (_$, e) => ({ text: e.text, cursor: e.cursor }) as never)
   on('prompt.submit', (_$, e) => ({ text: e.text }))
@@ -27,11 +28,13 @@ function engine(on: On, files: Record<string, { text: string; mtimeMs?: number }
     return { value: { exitCode: 0, stdout, stderr: '', isStdoutTruncated: false, isStderrTruncated: false } }
   })
   on('fs.read', (_$, e) => {
+    paths.push(e.path)
     const f = files[e.path]
     if (f === undefined) throw new Error(`ENOENT: ${e.path}`)
     return { value: f.text } as never
   })
   on('fs.stat', (_$, e) => {
+    paths.push(e.path)
     const f = files[e.path]
     if (f === undefined) throw new Error(`ENOENT: ${e.path}`)
     return { value: { kind: 'file', size: f.text.length, mtimeMs: f.mtimeMs ?? 0, isLink: false } } as never
@@ -49,7 +52,7 @@ function engine(on: On, files: Record<string, { text: string; mtimeMs?: number }
     return { type: 'Text', props: {}, children: ['modes'] } as never
   })
   const stops = () => runs.filter(r => r[0] === 'bash' && r[2] === 'stop').length
-  return { runs, writes, clock, files, stops, draws: () => draws }
+  return { runs, writes, clock, files, stops, paths, draws: () => draws }
 }
 
 test('a turn with no Needs-you section starts no process', async ($, on) => {
@@ -154,4 +157,15 @@ test('a fresh ask shown in seconds keeps its age current: the time is written as
   await e.clock.advance(5000)
   await settle()
   expect(e.writes.filter(k => k === 'now').length).toBe(nows + 1)
+})
+
+test('a Windows pane with no HOME keeps its queue under USERPROFILE, with forward slashes', async ($, on) => {
+  const e = engine(on, {}, [], { USERPROFILE: 'D:\\Profiles\\dev', HERDR_ENV: '1', HERDR_WORKSPACE_ID: 'w9B', HERDR_PANE_ID: 'w9B:p1' })
+  await $.session.start(START)
+  await $.prompt.edit(KEY)
+  await settle()
+  const queue = e.paths.filter(p => p.includes('.herdr-queue'))
+  expect(queue.length).toBeGreaterThan(0)
+  // A drive path is absolute only on Windows; elsewhere the engine resolves it against the cwd, so match from the drive.
+  for (const p of queue) expect(p).toMatch(/(^|\/)D:\/Profiles\/dev\/\.herdr-queue\/default\//)
 })

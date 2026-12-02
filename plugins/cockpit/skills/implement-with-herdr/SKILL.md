@@ -111,6 +111,10 @@ herdr agent start w1 --kind claude --pane "$pane" -- --model sonnet --effort med
 "$tm" w1 agentic --driver "$HERDR_PANE_ID" --driver-name "$me"
 ```
 
+**On Windows (Git Bash), `export MSYS_NO_PATHCONV=1` first.** Otherwise Git Bash rewrites every argument that starts
+with `/`, so `herdr agent prompt w1 "/exit"` delivers `C:/Program Files/Git/exit`, and so do `/clear`, `/model`,
+`/effort` and the build skill's command.
+
 **Restart on a tier change** (same pane, worktree and branch; a new session costs about what `/clear` does):
 
 ```bash
@@ -119,6 +123,10 @@ herdr agent start w1 --kind claude --pane "$pane" -- --model <m> --effort <e> --
   || { sleep 2; herdr agent start w1 --kind claude --pane "$pane" -- --model <m> --effort <e> --autocompact 250k; }
 "$tm" w1 agentic --driver "$HERDR_PANE_ID" --driver-name "$me"
 ```
+
+**Every file you hand a worker lives in its own worktree.** A file in your checkout (`.cockpit/`, a plan you have not
+committed) is outside the worker's working directory, and each read stops it on Claude Code's "Read outside the
+working directories" prompt. Copy it into the worker's worktree (`<worktree>/.cockpit/`, git-excluded) and give that path.
 
 Name workers (`w1`, `w2`), not lanes: a worker outlives its first lane. Record each worker's pane, worktree and
 current branch in the table. A start that fails twice means the shell wasn't ready; read the pane before trying again.
